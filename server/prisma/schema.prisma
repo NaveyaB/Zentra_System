@@ -1,0 +1,152 @@
+// Agency Management & CRM - MVP Schema
+// Local dev uses SQLite. For production PostgreSQL:
+//   change provider to "postgresql" and set DATABASE_URL in .env,
+//   then run: npx prisma migrate dev
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  REPLIED
+  INTERESTED
+  CALL_SCHEDULED
+  PROPOSAL_SENT
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum LeadSource {
+  INSTAGRAM
+  LINKEDIN
+  WHATSAPP
+  REFERRAL
+  GOOGLE
+  WEBSITE
+  COLD_CALL
+  OTHER
+}
+
+enum ActivityType {
+  CALL
+  WHATSAPP
+  INSTAGRAM
+  LINKEDIN
+  EMAIL
+  MEETING
+  NOTE
+}
+
+enum FollowupStatus {
+  PENDING
+  COMPLETED
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  passwordHash String
+  role         String       @default("ADMIN")
+  createdAt    DateTime     @default(now())
+  leads        Lead[]
+  clients      Client[]
+  projects     Project[]
+}
+
+model Lead {
+  id          String           @id @default(cuid())
+  name        String
+  company     String?
+  email       String?
+  phone       String?
+  source      LeadSource       @default(OTHER)
+  status      LeadStatus       @default(NEW)
+  category    String?
+  budget      Int?
+  notes       String?
+  ownerId     String
+  owner       User             @relation(fields: [ownerId], references: [id])
+  clientId    String?          @unique
+  client      Client?          @relation("LeadToClient", fields: [clientId], references: [id])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  activities  LeadActivity[]
+  followups   Followup[]
+}
+
+model LeadActivity {
+  id        String       @id @default(cuid())
+  leadId    String
+  lead      Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type      ActivityType
+  note      String?
+  createdAt DateTime     @default(now())
+}
+
+model Followup {
+  id          String         @id @default(cuid())
+  leadId      String
+  lead        Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  dueDate     DateTime
+  status      FollowupStatus @default(PENDING)
+  note        String?
+  completedAt DateTime?
+  createdAt   DateTime       @default(now())
+}
+
+model Client {
+  id         String     @id @default(cuid())
+  name       String
+  email      String?
+  phone      String?
+  company    String?
+  services   String?
+  notes      String?
+  lead       Lead?      @relation("LeadToClient")
+  ownerId    String
+  owner      User       @relation(fields: [ownerId], references: [id])
+  createdAt  DateTime   @default(now())
+  projects   Project[]
+}
+
+model Project {
+  id        String        @id @default(cuid())
+  name      String
+  scope     String?
+  status    ProjectStatus @default(ACTIVE)
+  deadline  DateTime?
+  amount    Int           @default(0)
+  notes     String?
+  clientId  String
+  client    Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  ownerId   String
+  owner     User          @relation(fields: [ownerId], references: [id])
+  createdAt DateTime      @default(now())
+  payments  Payment[]
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount    Int
+  method    String?
+  date      DateTime @default(now())
+  note      String?
+  createdAt DateTime @default(now())
+}
